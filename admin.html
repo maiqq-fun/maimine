@@ -552,25 +552,29 @@ function bookCal(on){
     ${UI.bcd ? `<div class="sec">${fmtW(UI.bcd)}</div>` + (day.map(b => ACTIVE.includes(b.status) ? bkCard(b, on, true) : `<div class="card"><b class="bk-time">${b.start}</b>　${esc(b.name)}<span class="meta">・${esc(b.service)}・已完成</span></div>`).join("") || `<div class="empty">這天沒有預約</div>`) : ""}`;
 }
 
-function addBkForm(){
+function addBkForm(pre){
   const S = SETT();
-  return `<div class="card"><b>新增預約</b><p class="hint" style="margin:2px 0 0">私訊或電話約的客人加在這裡，時段會自動對其他客人關閉。這類客人不會收到 LINE 自動訊息。</p>
+  return `<div class="card"><b>${pre ? `幫 ${esc(pre.name)} 新增預約` : "新增預約"}</b><p class="hint" style="margin:2px 0 0">${pre ? (pre.userId ? "她有綁 LINE，前一天會自動收到提醒。成立通知要另外傳的話，到「行程」按編輯 →「重傳預約成立通知」。" : "她沒有綁 LINE，不會收到自動訊息。") : "私訊或電話約的客人加在這裡，時段會自動對其他客人關閉。這類客人不會收到 LINE 自動訊息。"}</p>
     <div class="g2"><div><span class="lab">日期</span><input class="fld" type="date" id="ab-date"></div><div><span class="lab">時間</span><select class="fld" id="ab-start">${TIMES.map(t => `<option${t === S.early.main ? " selected" : ""}>${t}</option>`).join("")}</select></div></div>
     <div class="g2"><div><span class="lab">地點</span><select class="fld" id="ab-loc">${S.locations.map(l => `<option${l === S.defaultLoc ? " selected" : ""}>${esc(l)}</option>`).join("")}</select></div><div><span class="lab">狀態</span><select class="fld" id="ab-status"><option>已預約</option><option>待付定金</option></select></div></div>
-    <div class="g2"><div><span class="lab">姓名</span><input class="fld" id="ab-name"></div><div><span class="lab">手機<small>選填</small></span><input class="fld" id="ab-phone" inputmode="tel"></div></div>
+    ${pre ? "" : `<div class="g2"><div><span class="lab">姓名</span><input class="fld" id="ab-name"></div><div><span class="lab">手機<small>選填</small></span><input class="fld" id="ab-phone" inputmode="tel"></div></div>`}
     <div class="g2"><div><span class="lab">項目</span><select class="fld" id="ab-svc">${S.services.map(s => `<option>${esc(s)}</option>`).join("")}</select></div><div><span class="lab">包套金額<small>選填</small></span><select class="fld" id="ab-price"><option value="">—</option>${pkgOptions().map(p => `<option value="${p.paid}">${money(p.paid)}</option>`).join("")}</select></div></div>
     <span class="lab">備註<small>選填</small></span><input class="fld" id="ab-memo">
     <label class="chk"><input type="checkbox" id="ab-free">不收定金（例如用補色券）</label>
+    <label class="chk"><input type="checkbox" id="ab-close" checked>這天如果有開放預約，就幫我關掉（其他客人不能再約這天）</label>
     <div class="btns"><button type="button" class="btn" id="ab-save">新增</button><button type="button" class="btn g" id="ab-x">取消</button></div></div>`;
 }
-function wireAddBk(){
-  $("ab-x").onclick = () => { UI.addBk = false; render(); };
+function wireAddBk(pre){
+  $("ab-x").onclick = () => { UI.addBk = false; UI.addBkFor = null; render(); };
   $("ab-save").onclick = () => {
-    const d = { date:$("ab-date").value, start:$("ab-start").value, loc:$("ab-loc").value, status:$("ab-status").value, name:$("ab-name").value.trim(),
-      phone:$("ab-phone").value.trim(), service:$("ab-svc").value, price:$("ab-price").value, memo:$("ab-memo").value, dep: $("ab-free").checked ? "0" : "" };
+    const d = { date:$("ab-date").value, start:$("ab-start").value, loc:$("ab-loc").value, status:$("ab-status").value,
+      name: pre ? pre.name : $("ab-name").value.trim(), phone: pre ? (pre.phone || "") : $("ab-phone").value.trim(), cid: pre ? pre.id : "",
+      service:$("ab-svc").value, price:$("ab-price").value, memo:$("ab-memo").value, dep: $("ab-free").checked ? "0" : "", closeDay: $("ab-close").checked };
     if(!d.date){ toast("請選擇日期", true); return; }
     if(!d.name){ toast("請填寫姓名", true); return; }
-    run(async () => { await api("adminAdd", d); UI.addBk = false; UI.bview = d.status === "已預約" ? "agenda" : "todo"; }, "已新增");
+    let closed = false;
+    run(async () => { const r = await api("adminAdd", d); closed = !!(r && r.closed); UI.addBk = false; UI.addBkFor = null; if(!pre) UI.bview = d.status === "已預約" ? "agenda" : "todo";
+      toast(closed ? `已新增，${fmtW(d.date)} 已經從開放日期拿掉` : "已新增"); });
   };
 }
 
@@ -1312,6 +1316,7 @@ function custDetail(c, on){
       <button type="button" class="mini" id="ec-open" style="margin-top:6px">✏️ 編輯資料</button>`}</div>
     ${upc.length ? `<div class="card"><b>預約中</b><div class="rows">${upc.map(b => `<span>${fmtW(b.date)} ${b.start}</span><span>${esc(b.service)}・${b.status}</span>`).join("")}</div></div>` : ""}
     ${voucherCard(c, on)}${creditCard(c, on)}${creditForm(c)}
+    ${UI.addBkFor === c.id ? addBkForm(c) : `<button type="button" class="btn g" id="c-addbk" style="width:100%;margin-top:12px">📅 幫她新增預約</button>`}
     <div class="top" style="margin:16px 0 8px"><span class="sec" style="margin:0">紀錄</span><button type="button" class="mini" id="v-new">＋ 補一筆紀錄</button></div>
     ${UI.editV === "new" ? visitForm() : ""}
     <div class="card">${timeline(c)}</div>`;
@@ -1325,6 +1330,8 @@ function custDetail(c, on){
   if($("ec-del")) $("ec-del").onclick = () => { if(!confirm(`刪除 ${c.name}？\n她的施作紀錄、抵用金紀錄會一起刪掉，找不回來。`)) return;
     run(async () => { await api("adminCust", { removeId:c.id }); UI.detail = null; UI.editC = null; }, "已刪除"); };
   $("v-new").onclick = () => { UI.vdraft = draftOf(null); UI.editV = "new"; render(); };
+  if($("c-addbk")) $("c-addbk").onclick = () => { UI.addBkFor = c.id; render(); };
+  if(UI.addBkFor === c.id) wireAddBk(c);
   document.querySelectorAll("[data-ev]").forEach(x => x.onclick = () => { UI.vdraft = draftOf(DATA.visits.find(v => v.id === x.dataset.ev)); UI.editV = x.dataset.ev; render(); });
   wireVisit(c); wireCredit(c, on); wireCrEdit(c);
 }
