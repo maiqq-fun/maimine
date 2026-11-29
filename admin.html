@@ -467,9 +467,9 @@ const MSG = {
   confirm: (b, adj) => ({ tag: adj ? "時間確認（有調整）" : "時間確認", buttons: [SETT().payImage ? "查看收款碼" : "", "術前須知"].filter(Boolean),
     text: `嗨 ${b.name}，時間確認囉！\n\n${infoLines(b)}\n\n定金 ${money(SETT().deposit)}（施作當日折抵）\n請在 ${SETT().payHours} 小時內付款，付款後把截圖傳到這個聊天室就可以囉！${SETT().payInfo ? "\n\n" + SETT().payInfo : ""}` }),
   paid: b => { const dep = depOf(b), rest = b.price ? Number(b.price) - dep : 0;
-    const pay = dep ? `已收定金 ${money(dep)}${rest > 0 ? `，現場再付 ${money(rest)}` : ""}` : `${b.service === "補色" ? "這次使用補色券，" : ""}不用付定金${rest > 0 ? `，現場付 ${money(rest)}` : ""}`;
+    const pay = dep ? `已收定金 ${money(dep)}${rest > 0 ? `，現場再付 ${money(rest)}` : ""}` : rest > 0 ? `現場付 ${money(rest)}` : "";
     return { tag:"預約成立", buttons:["Google 地圖導航","術前須知"],
-      text: `預約成立，謝謝你 🤍\n\n${infoLines(b)}\n${placeLines(b)}\n${pay}` + (paidNoteOf(b) ? `\n\n${paidNoteOf(b)}` : "") }; },
+      text: `預約成立，謝謝你 🤍\n\n${infoLines(b)}\n${placeLines(b)}${pay ? "\n" + pay : ""}` + (paidNoteOf(b) ? `\n\n${paidNoteOf(b)}` : "") }; },
   decline: b => ({ tag:"時段無法安排", buttons:["看看其他時間"], text:`嗨 ${b.name}，不好意思，${fmtW(b.date)} ${b.start} 這個時段沒辦法安排。\n歡迎再看看其他時間，或直接在這裡跟麥麥討論！` }),
   cancel: b => ({ tag:"預約取消", buttons:[], text:`嗨 ${b.name}，你在 ${fmtW(b.date)} ${b.start} 的預約已取消。\n有任何問題都可以直接在這裡跟麥麥說。` }),
   update: (b, ch) => { const paid = b.status === "已預約";
@@ -1522,7 +1522,7 @@ function adminSet(){
     <div class="card"><b>工作室與房間</b><p class="hint" style="margin:2px 0 6px">地址和交通建議會在預約成立、前一天提醒時傳給客人；房間時租用來自動算租金。</p>
       ${C.locations.map((l,li) => `<div style="border-top:1px solid var(--pill);margin-top:8px;padding-top:4px"><div class="g2"><div><span class="lab">工作室</span><input class="fld" data-ln="${li}" value="${esc(l.name)}"></div><div style="align-self:end;text-align:right"><button type="button" class="mini" style="color:var(--red)" data-rmloc="${li}">刪除這間</button></div></div>
         <span class="lab">地址</span><input class="fld" data-la="${li}" value="${esc(l.address || "")}">
-        <span class="lab">交通建議<small>會跟地址一起傳給客人</small></span><input class="fld" data-lt="${li}" value="${esc(l.transit || "")}" placeholder="捷運中山站 3 號出口，走路約 5 分鐘">
+        <span class="lab">🚇 捷運站・出口<small>會接在地址下面傳給客人</small></span><input class="fld" data-lt="${li}" value="${esc(l.transit || "")}" placeholder="捷運中山站 3 號出口，走路約 5 分鐘">
         <span class="lab">房間<small>名稱・每小時租金</small></span>${l.rooms.map((r,ri) => `<div class="room" style="grid-template-columns:1fr 90px 26px"><input data-rm="${li}-${ri}" data-k="name" value="${esc(r.name)}" aria-label="房間"><input data-rm="${li}-${ri}" data-k="rate" inputmode="numeric" value="${r.rate}" aria-label="時租"><button type="button" class="x" data-rmrm="${li}-${ri}" aria-label="刪除">×</button></div>`).join("")}
         <button type="button" class="mini" data-addrm="${li}">＋ 新增房間</button></div>`).join("")}
       <button type="button" class="btn g" id="addloc">＋ 新增工作室</button></div>
