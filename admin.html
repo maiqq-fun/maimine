@@ -561,7 +561,7 @@ function addBkForm(pre){
     <div class="g2"><div><span class="lab">項目</span><select class="fld" id="ab-svc">${S.services.map(s => `<option>${esc(s)}</option>`).join("")}</select></div><div><span class="lab">包套金額<small>選填</small></span><select class="fld" id="ab-price"><option value="">—</option>${pkgOptions().map(p => `<option value="${p.paid}">${money(p.paid)}</option>`).join("")}</select></div></div>
     <span class="lab">備註<small>選填</small></span><input class="fld" id="ab-memo">
     <label class="chk"><input type="checkbox" id="ab-free">不收定金（例如用補色券）</label>
-    <label class="chk"><input type="checkbox" id="ab-close" checked>這天如果有開放預約，就幫我關掉（其他客人不能再約這天）</label>
+    <label class="chk"><input type="checkbox" id="ab-close">整天關掉（不勾：只關這個時段，另一場照規則開放）</label>
     <div class="btns"><button type="button" class="btn" id="ab-save">新增</button><button type="button" class="btn g" id="ab-x">取消</button></div></div>`;
 }
 function wireAddBk(pre){
