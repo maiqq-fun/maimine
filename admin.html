@@ -778,6 +778,9 @@ function checkoutForm(b, c){
     if(t.price === null){ f.redo = f.redo ?? CFG().trialPrice; subtotal = f.redo; } else subtotal = t.price;
     lines.push([`補色<span class="tag ${t.price===0?"ok":"g"}">${esc(t.tag)}</span>`, subtotal]);
   }
+  // 本次金額可以直接改（例如算她免費就填 0）；空白＝照系統算的
+  const base = subtotal; f.base = base;
+  if(f.price != null) subtotal = f.price;
   const itemsSum = f.items.reduce((s,i) => s + (Number(i.amt)||0), 0);
   const maxCredit = Math.max(0, Math.min(cBal, subtotal + itemsSum));
   const useCredit = Math.min(f.credit ?? maxCredit, maxCredit);
@@ -802,7 +805,8 @@ function checkoutForm(b, c){
   return `<div class="stu edit"><b>結帳</b>${pk}${locHtml}${refHtml}
     <span class="lab">結帳</span>
     ${lines.map(([k,v]) => `<div class="line"><span>${k}</span><span class="${v<0?"minus":""}">${money(v)}</span></div>`).join("")}
-    ${!isTreat && f.tinfo.price === null ? `<div class="line"><span>重新施作價格<small class="meta">依當時價格，可改</small></span><input data-f="redo" data-b="${b.id}" value="${f.redo}" inputmode="numeric"></div>` : ""}
+    ${!isTreat && f.tinfo.price === null && f.price == null ? `<div class="line"><span>重新施作價格<small class="meta">依當時價格，可改</small></span><input data-f="redo" data-b="${b.id}" value="${f.redo}" inputmode="numeric"></div>` : ""}
+    <div class="line"><span><b>這次收多少</b><br><small class="meta">${f.price != null ? `原本 ${money(base)}　<button type="button" class="mini" data-prst="${b.id}" style="padding:0">還原</button>` : "可以直接改，算她免費就填 0"}</small></span><input data-f="price" data-b="${b.id}" value="${subtotal}" inputmode="numeric"${f.price != null ? ' style="border-color:var(--warn)"' : ""}></div>
     ${f.items.map((it,i) => `<div class="item"><input data-it="${i}" data-k="name" data-b="${b.id}" value="${esc(it.name)}" placeholder="品項"><input data-it="${i}" data-k="amt" data-b="${b.id}" value="${esc(it.amt)}" inputmode="numeric" placeholder="例：-300"><button type="button" class="x" data-rmit="${i}" data-b="${b.id}" aria-label="刪除品項">×</button></div>`).join("")}
     <button type="button" class="mini" data-addit="${b.id}">＋ 新增品項（加收或折扣）</button>
     <div class="line"><span>抵用金折抵 <small class="meta">可用 ${money(cBal)}</small></span><span style="display:flex;align-items:center;gap:4px">−<input data-f="credit" data-b="${b.id}" value="${useCredit}" inputmode="numeric"${cBal ? "" : " disabled"}></span></div>
@@ -816,6 +820,7 @@ function wireCheckout(){
   const pane = $("pane"), F = x => UI.forms[x.dataset.b];
   pane.querySelectorAll("[data-paid2]").forEach(x => x.onclick = () => { F(x).paid = Number(x.dataset.paid2); render(); });
   pane.querySelectorAll("[data-close]").forEach(x => x.onclick = () => { UI.open = null; render(); });
+  pane.querySelectorAll("[data-prst]").forEach(x => x.onclick = () => { UI.forms[x.dataset.prst].price = null; render(); });
   pane.querySelectorAll("[data-f]").forEach(x => x.onchange = x.oninput = e => {
     const f = F(x), k = x.dataset.f;
     if(k === "loc"){ f.loc = x.value; f.room = (locOf(f.loc).rooms[0] || {}).name || ""; }
@@ -826,6 +831,7 @@ function wireCheckout(){
     const n = Number(String(x.value).replace(/\D/g,"")) || 0;
     if(k === "credit") f.credit = n;
     if(k === "redo") f.redo = n;
+    if(k === "price") f.price = String(x.value).trim() === "" ? null : n;
     if(k === "deposit") f.deposit = n;
     if(e.type === "change") renderSoon();
   });
@@ -848,6 +854,7 @@ function complete(b){
   else { tag = "謝謝光臨"; text = `補色完成，謝謝你今天來找麥麥 🤍\n術後照顧記得看一下，有任何問題都可以直接在這裡問我喔！`; }
   const to = b.userId || (c && c.userId);
   const msgs = [{ to:b.name, line:!!to, tag, text, buttons:["我的預約"] }], also = [`記入營業額 ${money(f.revenue)}`];
+  if(f.price != null && f.price !== f.base) also.unshift(`這次收 ${money(f.price)}（原本 ${money(f.base)}）`);
   if(f.rent) also.push(`記一筆場地租金 ${money(f.rent)}`);
   if(f.useCredit) also.push(`扣 ${b.name} 的抵用金 ${money(f.useCredit)}`);
   if(!isTreat && f.tinfo && f.tinfo.useVoucher) also.push("她的補色券標記為已使用");
